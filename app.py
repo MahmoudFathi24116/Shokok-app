@@ -1,7 +1,6 @@
 """
 دفتر الشكك - نظام إدارة حسابات العملاء
-نسخة محسنة ومحدثة تدعم الوضوح العالي (High DPI) وتصدير كشف حساب احترافي بصيغة HTML منسقة.
-متوافق بالكامل مع Python 3.7 وأنظمة Windows 7 القديمة.
+نسخة محسنة ومحدثة متجاوبة بالكامل (Fully Responsive) تدعم الوضوح العالي (High DPI) وتكبير وتصغير الشاشة بدون تقطيع.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Optional, List  # تم إضافة List لضمان التوافق مع بايثون 3.7
+from typing import Optional
 
 # ----------------------------------------------------------------------------
 # حل مشكلة البكسلة والتغبيش على شاشات الويندوز (High DPI Awareness)
@@ -117,7 +116,7 @@ class DatabaseManager:
         with self.conn:
             self.conn.execute("DELETE FROM customers WHERE id = ?", (customer_id,))
 
-    def get_customers(self, search_term: str = "") -> List[Customer]:
+    def get_customers(self, search_term: str = "") -> list[Customer]:
         cursor = self.conn.execute(
             """
             SELECT c.id, c.name, c.phone,
@@ -173,12 +172,12 @@ class DatabaseManager:
 
     def get_transactions(
         self, customer_id: int, date_from: str = "", date_to: str = ""
-    ) -> List[Transaction]:
+    ) -> list[Transaction]:
         query = (
             "SELECT id, trans_type, amount, invoice_no, notes, date "
             "FROM transactions WHERE customer_id = ?"
         )
-        params: List = [customer_id]
+        params: list = [customer_id]
         if date_from:
             query += " AND date >= ?"
             params.append(date_from)
@@ -201,7 +200,7 @@ class DatabaseManager:
         self.conn.execute("PRAGMA foreign_keys = ON")
 
 # ----------------------------------------------------------------------------
-# طبقة الواجهة (UI Layer)
+# طبقة الواجهة المتجاوبة (Responsive UI Layer)
 # ----------------------------------------------------------------------------
 class LedgerApp:
     FONT_REGULAR = ("Tahoma", 10)
@@ -217,7 +216,8 @@ class LedgerApp:
         self.filter_date_to: str = ""
 
         self.root.title("دفتر الشكك - نظام إدارة حسابات العملاء")
-        self.root.geometry("1100x720")
+        self.root.geometry("1150x720")
+        self.root.minsize(950, 600)  # تحديد أدنى بعد لمنع انكماش العناصر
         self.root.configure(bg="#f4f6f9")
 
         try:
@@ -270,18 +270,18 @@ class LedgerApp:
         )
         frame.pack(fill="x", padx=10, pady=5)
 
-        tk.Label(frame, text="اسم العميل:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=2)
-        self.entry_cust_name = tk.Entry(frame, font=self.FONT_REGULAR, width=22, justify="right")
-        self.entry_cust_name.pack(side="right", padx=5)
-
-        tk.Label(frame, text="رقم الهاتف:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=(15, 2))
-        self.entry_cust_phone = tk.Entry(frame, font=self.FONT_REGULAR, width=16, justify="right")
-        self.entry_cust_phone.pack(side="right", padx=5)
-
         tk.Button(
             frame, text="➕ إضافة العميل", font=self.FONT_BOLD, bg="#2e7d32", fg="white",
             cursor="hand2", command=self.add_customer,
-        ).pack(side="right", padx=15)
+        ).pack(side="right", padx=(10, 5))
+
+        self.entry_cust_phone = tk.Entry(frame, font=self.FONT_REGULAR, width=16, justify="right")
+        self.entry_cust_phone.pack(side="right", padx=5)
+        tk.Label(frame, text="رقم الهاتف:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=2)
+
+        self.entry_cust_name = tk.Entry(frame, font=self.FONT_REGULAR, justify="right")
+        self.entry_cust_name.pack(side="right", fill="x", expand=True, padx=5)
+        tk.Label(frame, text="اسم العميل:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=2)
 
         self.entry_cust_name.bind("<Return>", lambda e: self.add_customer())
 
@@ -289,30 +289,40 @@ class LedgerApp:
         container = tk.Frame(self.root, bg="#f4f6f9")
         container.pack(fill="both", expand=True, padx=10, pady=5)
 
-        self._build_customers_panel(container)
-        self._build_transactions_panel(container)
+        # PanedWindow لتوزيع المسافات ديناميكياً
+        paned = ttk.PanedWindow(container, orient=tk.HORIZONTAL)
+        paned.pack(fill="both", expand=True)
 
-    def _build_customers_panel(self, parent: tk.Widget) -> None:
-        panel = tk.LabelFrame(parent, text=" قائمة العملاء ", font=self.FONT_BOLD, bg="#f4f6f9", padx=8, pady=8, width=380)
-        panel.pack(side="right", fill="both", expand=False, padx=(5, 0))
-        panel.pack_propagate(False)
+        # اللوحة اليسرى: سجل الحركات (تتأخذ المساحة الأكبر)
+        trans_panel = self._build_transactions_panel(paned)
+        paned.add(trans_panel, weight=3)
+
+        # اللوحة اليمنى: قائمة العملاء
+        cust_panel = self._build_customers_panel(paned)
+        paned.add(cust_panel, weight=2)
+
+    def _build_customers_panel(self, parent: tk.Widget) -> tk.Widget:
+        panel = tk.LabelFrame(parent, text=" قائمة العملاء ", font=self.FONT_BOLD, bg="#f4f6f9", padx=8, pady=8)
 
         search_frame = tk.Frame(panel, bg="#f4f6f9")
         search_frame.pack(fill="x", pady=(0, 5))
 
-        self.entry_search = tk.Entry(search_frame, font=self.FONT_REGULAR, width=20, justify="right")
-        self.entry_search.pack(side="left", fill="x", expand=True, padx=(0, 5))
+        tk.Label(search_frame, text="🔍 بحث بالاسم:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=(5, 2))
+        self.entry_search = tk.Entry(search_frame, font=self.FONT_REGULAR, justify="right")
+        self.entry_search.pack(side="right", fill="x", expand=True, padx=(0, 2))
         self.entry_search.bind("<KeyRelease>", lambda e: self.load_customers(self.entry_search.get().strip()))
-        tk.Label(search_frame, text="🔍 بحث بالاسم:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right")
 
         cols = ("ID", "اسم العميل", "الهاتف", "الرصيد المتبقي")
         self.tree_cust = ttk.Treeview(panel, columns=cols, show="headings")
         for col in cols:
             self.tree_cust.heading(col, text=col)
-        self.tree_cust.column("ID", width=35, anchor="center")
-        self.tree_cust.column("اسم العميل", width=125, anchor="e")
-        self.tree_cust.column("الهاتف", width=95, anchor="center")
-        self.tree_cust.column("الرصيد المتبقي", width=100, anchor="center")
+
+        # ضبط التمدد التلقائي للأعمدة
+        self.tree_cust.column("ID", width=40, minwidth=35, stretch=False, anchor="center")
+        self.tree_cust.column("اسم العميل", width=130, minwidth=100, stretch=True, anchor="e")
+        self.tree_cust.column("الهاتف", width=100, minwidth=85, stretch=False, anchor="center")
+        self.tree_cust.column("الرصيد المتبقي", width=115, minwidth=90, stretch=False, anchor="center")
+
         self.tree_cust.pack(fill="both", expand=True)
         self.tree_cust.bind("<<TreeviewSelect>>", self.on_customer_select)
 
@@ -321,11 +331,12 @@ class LedgerApp:
             bg="#c62828", fg="white", cursor="hand2", command=self.delete_customer,
         ).pack(fill="x", pady=(8, 0))
 
-    def _build_transactions_panel(self, parent: tk.Widget) -> None:
+        return panel
+
+    def _build_transactions_panel(self, parent: tk.Widget) -> tk.Widget:
         panel = tk.LabelFrame(
             parent, text=" سجل الحركات والمعاملات ", font=self.FONT_BOLD, bg="#f4f6f9", padx=8, pady=8
         )
-        panel.pack(side="left", fill="both", expand=True, padx=(0, 5))
 
         self.lbl_selected_cust = tk.Label(
             panel, text="لم يتم تحديد أي عميل", font=self.FONT_HEADER, fg="#555555", bg="#e3f2fd", pady=6
@@ -340,8 +351,6 @@ class LedgerApp:
             bg="#00796b", fg="white", cursor="hand2", command=self.export_statement_html,
         ).pack(side="left", padx=5)
 
-        tk.Label(filter_frame, text="📅 تصفية الفترة:", font=self.FONT_BOLD, bg="#f4f6f9").pack(side="right", padx=(10, 2))
-
         self.combo_date_filter = ttk.Combobox(
             filter_frame,
             values=["جميع التواريخ", "اليوم", "أمس", "آخر 7 أيام", "هذا الشهر", "الشهر الماضي", "هذه السنة"],
@@ -353,19 +362,26 @@ class LedgerApp:
         self.combo_date_filter.pack(side="right", padx=5)
         self.combo_date_filter.bind("<<ComboboxSelected>>", self.on_date_filter_change)
 
+        tk.Label(filter_frame, text="📅 تصفية الفترة:", font=self.FONT_BOLD, bg="#f4f6f9").pack(side="right", padx=(10, 2))
+
         cols = ("م", "نوع الحركة", "المبلغ (ج.م)", "رقم الفاتورة", "ملاحظات / البضاعة", "التاريخ والوقت")
         self.tree_trans = ttk.Treeview(panel, columns=cols, show="headings")
         for col in cols:
             self.tree_trans.heading(col, text=col)
-        self.tree_trans.column("م", width=30, anchor="center")
-        self.tree_trans.column("نوع الحركة", width=75, anchor="center")
-        self.tree_trans.column("المبلغ (ج.م)", width=85, anchor="center")
-        self.tree_trans.column("رقم الفاتورة", width=85, anchor="center")
-        self.tree_trans.column("ملاحظات / البضاعة", width=150, anchor="e")
-        self.tree_trans.column("التاريخ والوقت", width=110, anchor="center")
+
+        # ضبط التمدد التلقائي للأعمدة
+        self.tree_trans.column("م", width=35, minwidth=30, stretch=False, anchor="center")
+        self.tree_trans.column("نوع الحركة", width=80, minwidth=70, stretch=False, anchor="center")
+        self.tree_trans.column("المبلغ (ج.م)", width=90, minwidth=80, stretch=False, anchor="center")
+        self.tree_trans.column("رقم الفاتورة", width=90, minwidth=80, stretch=False, anchor="center")
+        self.tree_trans.column("ملاحظات / البضاعة", width=180, minwidth=120, stretch=True, anchor="e")
+        self.tree_trans.column("التاريخ والوقت", width=120, minwidth=100, stretch=False, anchor="center")
+
         self.tree_trans.pack(fill="both", expand=True)
 
         self._build_add_transaction_frame(panel)
+
+        return panel
 
     def _build_add_transaction_frame(self, parent: tk.Widget) -> None:
         frame = tk.LabelFrame(
@@ -381,7 +397,7 @@ class LedgerApp:
             cursor="hand2", command=self.add_transaction,
         ).pack(side="left", padx=5)
 
-        self.entry_invoice = tk.Entry(row1, font=self.FONT_REGULAR, width=12, justify="right")
+        self.entry_invoice = tk.Entry(row1, font=self.FONT_REGULAR, width=10, justify="right")
         self.entry_invoice.pack(side="left", padx=5)
         tk.Label(row1, text="رقم الفاتورة:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="left")
 
@@ -411,9 +427,10 @@ class LedgerApp:
 
         row2 = tk.Frame(frame, bg="#f4f6f9")
         row2.pack(fill="x", pady=2)
-        self.entry_notes = tk.Entry(row2, font=self.FONT_REGULAR, justify="right")
-        self.entry_notes.pack(side="left", fill="x", expand=True, padx=(5, 5))
+
         tk.Label(row2, text="ملاحظات / التفاصيل:", font=self.FONT_REGULAR, bg="#f4f6f9").pack(side="right", padx=5)
+        self.entry_notes = tk.Entry(row2, font=self.FONT_REGULAR, justify="right")
+        self.entry_notes.pack(side="right", fill="x", expand=True, padx=(5, 5))
 
     def set_transaction_type(self, trans_type: str) -> None:
         self.current_trans_type = trans_type
