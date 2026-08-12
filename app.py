@@ -30,7 +30,7 @@ if sys.platform.startswith("win"):
             pass
 
 DB_PATH = "customers_ledger_v2.db"
-ICON_PATH = "app_icon.ico"
+ICON_PATH = "favicon.ico"
 WITHDRAW = "سحب"
 PAYMENT = "سداد"
 
