@@ -9,13 +9,13 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
 
     - name: Set up Python
-      uses: actions/setup-python@v4
+      uses: actions/setup-python@v5
       with:
         python-version: '3.10'
-        architecture: 'x86'  # لتوليد نسخة 32-bit متوافقة مع ويندوز 7 القديم
+        architecture: 'x86'
 
     - name: Install dependencies
       run: |
@@ -27,8 +27,7 @@ jobs:
         pyinstaller --noconsole --onefile app.py
 
     - name: Upload EXE artifact
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v4
       with:
         name: DaftarShokak-EXE-32bit
         path: dist/app.exe
-
