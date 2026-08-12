@@ -37,11 +37,17 @@ WITHDRAW = "سحب"
 PAYMENT = "سداد"
 
 def resource_path(relative_path: str) -> str:
-    """جلب المسار الصحيح للملفات المدمجة سواء عند التشغيل كـ Script أو كـ EXE عبر PyInstaller"""
+    """جلب المسار الصحيح للملفات المدمجة سواء عند التشغيل كـ Script أو كـ EXE عبر PyInstaller.
+
+    ملاحظة مهمة: لا نعتمد على مجلد العمل الحالي (current working directory / '.')
+    لأنه يتغيّر حسب طريقة تشغيل البرنامج (سطر أوامر، اختصار، IDE...)، بل نعتمد دائماً
+    على مجلد الملف نفسه (__file__) عند التشغيل كـ Script، أو مجلد الملفات المؤقتة
+    الذي ينشئه PyInstaller (_MEIPASS) عند التشغيل كـ EXE. هذا هو السبب الشائع وراء
+    عدم ظهور الأيقونة (favicon.ico) رغم وجود الملف فعلياً بجانب السكربت."""
     try:
         base_path = sys._MEIPASS  # type: ignore[attr-defined]
     except Exception:
-        base_path = os.path.abspath(".")
+        base_path = os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base_path, relative_path)
 
 # ----------------------------------------------------------------------------
@@ -254,12 +260,7 @@ class LedgerApp:
         self.root.geometry(f"{self._sp(1280)}x{self._sp(760)}")
         self.root.minsize(self._sp(1040), self._sp(640))
 
-        try:
-            icon_full_path = resource_path(ICON_PATH)
-            if os.path.exists(icon_full_path):
-                self.root.iconbitmap(icon_full_path)
-        except Exception:
-            pass
+        self._load_app_icon()
 
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
@@ -274,6 +275,36 @@ class LedgerApp:
         self._build_add_customer_frame()
         self._build_main_container()
         self.load_customers()
+
+    # ---------------- أيقونة البرنامج ----------------
+    def _load_app_icon(self) -> None:
+        """يحاول ضبط أيقونة النافذة/شريط المهام بأكثر من طريقة، ويطبع سبباً واضحاً في
+        الطرفية (console) عند الفشل بدل الفشل الصامت الذي كان يخفي المشكلة تماماً."""
+        icon_full_path = resource_path(ICON_PATH)
+
+        if not os.path.exists(icon_full_path):
+            print(
+                f"[تنبيه الأيقونة] لم يتم العثور على الملف: {icon_full_path}\n"
+                f"  تأكد أن '{ICON_PATH}' موجود بجانب ملف app.py نفسه "
+                f"(أو أنه مضمَّن عبر PyInstaller باستخدام --add-data)."
+            )
+            return
+
+        # الطريقة الأولى: iconbitmap تدعم .ico مباشرة وهي الأنسب على ويندوز.
+        try:
+            self.root.iconbitmap(icon_full_path)
+            return
+        except Exception as exc:
+            print(f"[تنبيه الأيقونة] فشلت iconbitmap('{icon_full_path}'): {exc}")
+
+        # الطريقة الثانية (احتياطية): iconphoto تعمل عبر المنصات المختلفة، وتقبل
+        # ملفات .ico على أغلب بنى Tk الحديثة التي تدعم فك ترميزها كصورة.
+        try:
+            icon_image = tk.PhotoImage(file=icon_full_path)
+            self.root.iconphoto(True, icon_image)
+            self._icon_image_ref = icon_image  # منع جمع القمامة (garbage collection) للصورة
+        except Exception as exc:
+            print(f"[تنبيه الأيقونة] فشلت أيضاً iconphoto('{icon_full_path}'): {exc}")
 
     # ---------------- الوضوح العالي (DPI) ----------------
     def _configure_dpi_scaling(self) -> float:
