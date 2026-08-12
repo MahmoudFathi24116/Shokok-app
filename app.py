@@ -1,6 +1,7 @@
 """
 دفتر الشكك - نظام إدارة حسابات العملاء
 نسخة محسنة ومحدثة تدعم الوضوح العالي (High DPI) وتصدير كشف حساب احترافي بصيغة HTML منسقة.
+متوافق بالكامل مع Python 3.7 وأنظمة Windows 7 القديمة.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
-from typing import Optional
+from typing import Optional, List  # تم إضافة List لضمان التوافق مع بايثون 3.7
 
 # ----------------------------------------------------------------------------
 # حل مشكلة البكسلة والتغبيش على شاشات الويندوز (High DPI Awareness)
@@ -116,7 +117,7 @@ class DatabaseManager:
         with self.conn:
             self.conn.execute("DELETE FROM customers WHERE id = ?", (customer_id,))
 
-    def get_customers(self, search_term: str = "") -> list[Customer]:
+    def get_customers(self, search_term: str = "") -> List[Customer]:
         cursor = self.conn.execute(
             """
             SELECT c.id, c.name, c.phone,
@@ -172,12 +173,12 @@ class DatabaseManager:
 
     def get_transactions(
         self, customer_id: int, date_from: str = "", date_to: str = ""
-    ) -> list[Transaction]:
+    ) -> List[Transaction]:
         query = (
             "SELECT id, trans_type, amount, invoice_no, notes, date "
             "FROM transactions WHERE customer_id = ?"
         )
-        params: list = [customer_id]
+        params: List = [customer_id]
         if date_from:
             query += " AND date >= ?"
             params.append(date_from)
@@ -780,7 +781,6 @@ class LedgerApp:
             return
         try:
             self.db.restore_from(path)
-            self.selected_customer_id = None
             self.selected_customer_id = None
             self.load_customers()
             self.clear_transactions_tree()
