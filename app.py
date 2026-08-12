@@ -780,7 +780,7 @@ class LedgerApp:
             return
         try:
             self.db.restore_from(path)
-            self.selected_customer_id = `None` # type: ignore
+            self.selected_customer_id = None
             self.selected_customer_id = None
             self.load_customers()
             self.clear_transactions_tree()
